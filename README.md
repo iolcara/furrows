@@ -19,7 +19,7 @@ In the code, the only difference between the runners is how far they step each t
 
 ## Build it
 
-You need Apple's command line tools (`xcode-select --install`). Nothing else to download.
+You need Apple's command line tools (`xcode-select --install`). Nothing else to download. Tested on an M2 Mac with macOS 27.3.
 
     cd app
     ./build.sh && open Furrows.app

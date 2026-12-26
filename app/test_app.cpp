@@ -94,10 +94,17 @@ int main() {
   idle.press();
   check(redraws(idle, Race::READY_FRAMES - 1) == 3 && idle.moving(), "it draws the countdown three times, once for each number");
   check(redraws(idle, Race::RACE_FRAMES + 1) == Race::RACE_FRAMES + 1 && idle.race.stage() == Race::DONE, "it draws every frame of the race");
-  check(redraws(idle, 300) == 300 && !idle.scene.cheering && !idle.moving(), "the crew cheers for ten seconds, then settles");
+  bool timer = true;  // the window stops calling tick() as soon as moving() is false, so it has to stay true until the end
+  int cheers = 0;
+  for (int i = 0; i < 300; i++) { timer = timer && idle.moving(); cheers += idle.tick(); }
+  check(timer && cheers == 300 && !idle.scene.cheering && !idle.moving(), "the crew cheers for ten seconds, then settles");
   check(redraws(idle, 1000) == 0, "and then it draws nothing again");
   idle.press();
   check(idle.moving() && idle.tick(), "another race wakes it up");
+  while (idle.race.stage() != Race::RUNNING) idle.tick();
+  redraws(idle, 5);
+  idle.press();
+  check(redraws(idle, 1) == 1 && !idle.moving() && redraws(idle, 100) == 0, "STOP is drawn once, so no old picture is left up");
   while (calm.moving()) calm.tick();
   check(redraws(calm, 1000) == 0 && !calm.scene.cheering, "with Reduce motion, it rests as soon as the race ends");
 

@@ -20,7 +20,7 @@ static Canvas canvas;
 static NSTimer *timer;  // only exists while something is moving
 
 // The view inside the window. It also hears when the window closes, so the app can quit.
-@interface PixelView : NSView <NSApplicationDelegate>
+@interface PixelView : NSView <NSApplicationDelegate, NSWindowDelegate>
 @end
 
 @implementation PixelView
@@ -31,7 +31,21 @@ static NSTimer *timer;  // only exists while something is moving
 }
 - (BOOL)acceptsFirstResponder { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
-- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender { return YES; }
+
+// Quit when our own window really closes, and only then. There's a shortcut for this, called
+// applicationShouldTerminateAfterLastWindowClosed, but macOS also uses it when a window is only hidden,
+// and then the app quits by itself. Please don't bring it back.
+- (void)windowWillClose:(NSNotification *)note { [NSApp terminate:nil]; }
+
+// The app should never run without a window. So show it once the app has finished launching (any earlier is too soon to
+// count on), and again whenever someone clicks the Dock icon.
+- (void)applicationDidFinishLaunching:(NSNotification *)note { [self show]; }
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)visible { [self show]; return NO; }  // NO: we've handled it
+- (void)show {
+  if ([[self window] isMiniaturized]) [[self window] deminiaturize:nil];
+  [[self window] makeKeyAndOrderFront:nil];
+  [NSApp activateIgnoringOtherApps:YES];
+}
 
 // Starts the timer, which calls tick: 30 times a second. Every tick reads some numbers for each runner.
 // "Common modes" keeps the picture moving while a menu is open or the window is being resized.
@@ -109,10 +123,9 @@ int main() {
     PixelView *view = [[PixelView alloc] initWithFrame:frame];
     [window setContentView:view];
     [mac setDelegate:view];
+    [window setDelegate:view];
     [window makeFirstResponder:view];
     [window center];
-    [window makeKeyAndOrderFront:nil];
-    [mac activateIgnoringOtherApps:YES];
-    [mac run];
+    [mac run];  // the window appears once this has finished launching
   }
 }
