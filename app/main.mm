@@ -1,0 +1,118 @@
+// The Mac window. It shows the app's pixels and passes along keys and clicks. Nothing else in the project knows about Macs.
+//
+// This file is Objective-C++, which is C++ plus Apple's way of making and using objects:
+//   [window center]            asks "window" to do "center", like window.center() in C++
+//   [view tick:timer]          the same, with something handed over, like view.tick(timer)
+//   @interface, @implementation  say what a class has, and then how it works, up to @end
+//   - (void)tick:              begins one of its functions
+#import <Cocoa/Cocoa.h>
+#include <chrono>
+#include "app.h"
+
+// The Mac's steady clock. Unlike the time of day, it never jumps when someone changes the clock.
+static Nanos now() {
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// Kept here instead of inside PixelView because there's only ever one window.
+static App app(now);
+static Canvas canvas;
+static NSTimer *timer;  // only exists while something is moving
+
+// The view inside the window. It also hears when the window closes, so the app can quit.
+@interface PixelView : NSView <NSApplicationDelegate>
+@end
+
+@implementation PixelView
+- (id)initWithFrame:(NSRect)frame {
+  self = [super initWithFrame:frame];
+  app.still = [[NSWorkspace sharedWorkspace] accessibilityDisplayShouldReduceMotion];
+  return self;
+}
+- (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender { return YES; }
+
+// Starts the timer, which calls tick: 30 times a second. Every tick reads some numbers for each runner.
+// "Common modes" keeps the picture moving while a menu is open or the window is being resized.
+- (void)wake {
+  if (timer) return;
+  timer = [NSTimer timerWithTimeInterval:1.0 / 30 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
+  [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+}
+
+// Draws only when the picture has changed, and stops the timer when nothing is left to move. Both save power.
+- (void)tick:(NSTimer *)sender {
+  if (app.tick()) [self setNeedsDisplay:YES];
+  if (!app.moving()) { [timer invalidate]; timer = nil; }
+}
+
+- (void)setFrameSize:(NSSize)size { [super setFrameSize:size]; [self setNeedsDisplay:YES]; }  // the window was resized
+
+// Hands the canvas to the Mac as an image, stretched to fill the window. It's rebuilt for each new picture.
+- (void)drawRect:(NSRect)dirty {
+  app.draw(canvas);
+  NSBitmapImageRep *image = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+      pixelsWide:Canvas::W pixelsHigh:Canvas::H bitsPerSample:8 samplesPerPixel:3 hasAlpha:NO isPlanar:NO
+      colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:Canvas::W * 3 bitsPerPixel:24];
+  unsigned char *out = [image bitmapData];
+  for (Color c : canvas.pixels) { *out++ = c >> 16; *out++ = c >> 8 & 255; *out++ = c & 255; }
+  [[NSGraphicsContext currentContext] setImageInterpolation:NSImageInterpolationNone];  // keep the pixels sharp
+  [image drawInRect:[self bounds]];
+}
+
+- (void)keyDown:(NSEvent *)event {
+  // Shortcuts like Command-R aren't for us, so any key held with the letter means "ignore it", except Shift and Caps Lock.
+  // Holding Space down shouldn't start and stop over and over either.
+  NSUInteger held = [event modifierFlags] & NSEventModifierFlagDeviceIndependentFlagsMask;
+  if ([event isARepeat] || held & ~(NSEventModifierFlagShift | NSEventModifierFlagCapsLock)) return;
+  NSString *letters = [event characters];
+  for (NSUInteger i = 0; i < [letters length]; i++) {
+    unichar key = [letters characterAtIndex:i];
+    if (key < 128) app.type((char)key);  // keys like the arrows have codes above 127
+  }
+  [self wake];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+  NSPoint p = [self convertPoint:[event locationInWindow] fromView:nil];
+  NSSize size = [self bounds].size;
+  // The Mac counts up from the bottom of the window, and the canvas counts down from the top.
+  app.click((int)(p.x * Canvas::W / size.width), (int)((size.height - p.y) * Canvas::H / size.height));
+  [self wake];
+}
+@end
+
+int main() {
+  @autoreleasepool {
+    NSApplication *mac = [NSApplication sharedApplication];
+    [mac setActivationPolicy:NSApplicationActivationPolicyRegular];
+
+    NSMenu *bar = [[NSMenu alloc] init], *menu = [[NSMenu alloc] init];
+    NSMenuItem *item = [[NSMenuItem alloc] init];
+    [menu addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
+    [menu addItemWithTitle:@"Quit Furrows" action:@selector(terminate:) keyEquivalent:@"q"];
+    [item setSubmenu:menu];
+    [bar addItem:item];
+    [mac setMainMenu:bar];
+
+    NSRect frame = NSMakeRect(0, 0, Canvas::W * 3, Canvas::H * 3);
+    static NSWindow *window;  // static, so it lives as long as the app
+    window = [[NSWindow alloc] initWithContentRect:frame
+        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+        backing:NSBackingStoreBuffered defer:NO];
+    [window setReleasedWhenClosed:NO];
+    [window setRestorable:NO];  // ask macOS not to save anything about this window
+    [window setTitle:@"Furrows"];
+    [window setContentAspectRatio:frame.size];
+    [window setContentMinSize:NSMakeSize(Canvas::W * 2, Canvas::H * 2)];
+    PixelView *view = [[PixelView alloc] initWithFrame:frame];
+    [window setContentView:view];
+    [mac setDelegate:view];
+    [window makeFirstResponder:view];
+    [window center];
+    [window makeKeyAndOrderFront:nil];
+    [mac activateIgnoringOtherApps:YES];
+    [mac run];
+  }
+}
