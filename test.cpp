@@ -47,7 +47,8 @@ int main() {
   check(race.lane(Race::ROWS).sum == total && race.lane(Race::COLUMNS).sum == total, "both ways get the right total");
   while (race.stage() == Race::READY) race.work();
   check(race.lane(Race::ROWS).read == 0 && race.progress(Race::COLUMNS) == 0, "the warm-up doesn't count");
-  check(finish(race) == Race::RACE_FRAMES, "an even race lasts 180 frames");
+  check(finish(race) == Race::RACE_FRAMES, "an even race lasts as long as it should");
+  check(Race::READY_FRAMES == 2 * Race::FPS && Race::RACE_FRAMES == 6 * Race::FPS, "two seconds to get ready, and six to race");
   check(race.progress(Race::ROWS) == 1 && race.progress(Race::COLUMNS) == 1, "and ends in a tie");
   check(race.held() == 0, "the numbers are gone from memory once it's over");
 
@@ -83,6 +84,11 @@ int main() {
   check(race.stage() == Race::WAITING && race.held() == 0 && race.lane(Race::ROWS).read == 0, "stopping clears everything");
   race.start();
   check(race.stage() == Race::READY && race.countdown() == 3, "it can start again");
+
+  Race huge(FakeClock::now, 2000000000);  // no computer has room for this many numbers
+  huge.start();
+  huge.work();
+  check(huge.stage() == Race::NO_MEMORY && huge.held() == 0 && huge.lane(Race::ROWS).read == 0, "if there isn't enough memory, there's no race, and no crash");
 
   return failures;  // 0 means success. Scripts stop on anything else.
 }

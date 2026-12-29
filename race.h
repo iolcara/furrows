@@ -28,13 +28,14 @@ struct Lane {
 // interrupted. So whoever has read more is really ahead.
 class Race {
  public:
+  static const int FPS = 15;                 // frames a second, like an old video game
   enum Runner { ROWS, COLUMNS };
-  enum Stage { WAITING, READY, RUNNING, DONE };
+  enum Stage { WAITING, READY, RUNNING, DONE, NO_MEMORY };
 
   // The clock is handed in, so tests can pretend that time has passed.
   explicit Race(Nanos (*clock)(), int side = 5000) : clock(clock), side(side) {}
 
-  void start();
+  void start();  // the stage is NO_MEMORY afterward if the computer couldn't spare 100 MB
   void stop();   // back to waiting
   void work();   // one frame of reading, for both runners
 
@@ -45,9 +46,9 @@ class Race {
   int countdown() const;              // 3, 2, 1 while getting ready
   size_t held() const { return grid.capacity(); }  // how many numbers are in memory right now
 
-  static const int READY_FRAMES = 60;  // two seconds
-  static const int RACE_FRAMES = 180;  // about six seconds for the winner
-  static const Nanos SLICE = 5000000;  // each runner's time in one frame: 5 thousandths of a second
+  static const int READY_FRAMES = 2 * FPS;  // two seconds
+  static const int RACE_FRAMES = 6 * FPS;   // about six seconds for the winner
+  static const Nanos SLICE = 5000000;      // each runner's time in one frame: 5 thousandths of a second
 
  private:
   bool run(Runner who, Lane& lane) const;

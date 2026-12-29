@@ -1,5 +1,6 @@
 #include "race.h"
 #include <algorithm>
+#include <exception>
 
 long long add_line(const int* first, int count, int step) {
   long long sum = 0;
@@ -9,9 +10,10 @@ long long add_line(const int* first, int count, int step) {
 
 void Race::start() {
   // About 100 MB. It has to be much bigger than the chip's own fast memory, or there's no race.
-  grid.resize((size_t)side * side);
+  stop();
+  try { grid.resize((size_t)side * side); }
+  catch (const std::exception&) { finish(NO_MEMORY); return; }
   for (size_t i = 0; i < grid.size(); i++) grid[i] = i * 7919 % 1000;  // any mixed-up numbers will do
-  lanes[ROWS] = lanes[COLUMNS] = Lane();
   frames = 0;
   goal = 0;
   now = READY;

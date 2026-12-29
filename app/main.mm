@@ -47,11 +47,11 @@ static NSTimer *timer;  // only exists while something is moving
   [NSApp activateIgnoringOtherApps:YES];
 }
 
-// Starts the timer, which calls tick: 30 times a second. Every tick reads some numbers for each runner.
+// Starts the timer, which calls tick: 15 times a second. Every tick reads some numbers for each runner.
 // "Common modes" keeps the picture moving while a menu is open or the window is being resized.
 - (void)wake {
   if (timer) return;
-  timer = [NSTimer timerWithTimeInterval:1.0 / 30 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
+  timer = [NSTimer timerWithTimeInterval:1.0 / Race::FPS target:self selector:@selector(tick:) userInfo:nil repeats:YES];
   [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
 }
 
@@ -105,6 +105,7 @@ int main() {
     NSMenu *bar = [[NSMenu alloc] init], *menu = [[NSMenu alloc] init];
     NSMenuItem *item = [[NSMenuItem alloc] init];
     [menu addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
+    [menu addItemWithTitle:@"Hide Furrows" action:@selector(hide:) keyEquivalent:@"h"];
     [menu addItemWithTitle:@"Quit Furrows" action:@selector(terminate:) keyEquivalent:@"q"];
     [item setSubmenu:menu];
     [bar addItem:item];

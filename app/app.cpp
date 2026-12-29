@@ -36,7 +36,8 @@ bool App::tick() {
   scene.winner = stage == Race::DONE ? race.ahead() : -1;
   scene.cheering = cheer_left > 0;
   scene.countdown = race.countdown();
-  if (!still && (scene.racing || scene.cheering)) scene.frame = (scene.frame + 1) % Scene::FRAMES;
+  // The picture was drawn for 30 frames a second, so at 15 it takes two steps at a time.
+  if (!still && (scene.racing || scene.cheering)) scene.frame = (scene.frame + 2) % Scene::FRAMES;
 
   // While they race, the results change in every frame. Otherwise, only draw what's new.
   bool changed = scene.racing || stage != drawn || scene.frame != before.frame || scene.countdown != before.countdown || scene.cheering != before.cheering;
@@ -77,10 +78,12 @@ void App::draw(Canvas& canvas) const {
   // What's going on, on the left
   Race::Stage stage = race.stage();
   bool busy = stage == Race::READY || stage == Race::RUNNING;
-  std::string big = stage == Race::DONE ? headline(race) : stage == Race::READY ? "GET READY" : stage == Race::RUNNING ? "PLOWING" : "FURROWS";
+  bool full = stage == Race::NO_MEMORY;  // the computer couldn't spare the memory, so say that, and what to do
+  std::string big = full ? "NO RACE" : stage == Race::DONE ? headline(race) : stage == Race::READY ? "GET READY" : stage == Race::RUNNING ? "PLOWING" : "FURROWS";
   std::string small = stage == Race::DONE ? margin(race) : busy ? "SAME NUMBERS. SAME TIME." : "WHICH WAY IS FASTER";
-  canvas.text(LEFT, 144, big, busy ? ACCENT : PAPER, 2);
-  canvas.text(LEFT, 163, small, stage == Race::DONE ? ACCENT : QUIET);
+  canvas.text(LEFT, full ? 139 : 144, big, busy ? ACCENT : PAPER, 2);
+  if (full) { canvas.text(LEFT, 156, "NOT ENOUGH MEMORY. CLOSE", ACCENT); canvas.text(LEFT, 166, "SOME APPS AND TRY AGAIN.", ACCENT); }
+  else canvas.text(LEFT, 163, small, stage == Race::DONE ? ACCENT : QUIET);
   canvas.box(LEFT, TOP, WIDE, TALL, FRAME);
   canvas.text(LEFT + 6, TOP + 5, busy ? "STOP" : stage == Race::DONE ? "AGAIN" : "START", INK);
   canvas.text(LEFT + WIDE - 6 - Canvas::text_width("SPACE"), TOP + 5, "SPACE", 0x6b4a20);

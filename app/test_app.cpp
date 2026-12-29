@@ -60,11 +60,11 @@ int main() {
   check(app.race.stage() == Race::READY && margin(app.race).empty(), "if every turn is interrupted, nobody wins");
   app.race.stop();
 
-  // 180 frames of five batches, each four rows of 1000 numbers at 1 ms a batch: 3.6 million, at 250 ns each
+  // 90 frames of five batches, each four rows of 1000 numbers at 1 ms a batch: 1.8 million, at 250 ns each
   App bigger(FakeClock::now, 1000);
   result(bigger, MS, 2 * MS);
-  check(figure(bigger.race, Race::ROWS, 0) == "4 M" && figure(bigger.race, Race::ROWS, 1) == "250.00 NS" && figure(bigger.race, Race::ROWS, 2) == "100 PCT", "the rows results are right");
-  check(figure(bigger.race, Race::COLUMNS, 0) == "2 M" && figure(bigger.race, Race::COLUMNS, 1) == "500.00 NS" && figure(bigger.race, Race::COLUMNS, 2) == "60 PCT", "the columns results are right");
+  check(figure(bigger.race, Race::ROWS, 0) == "2 M" && figure(bigger.race, Race::ROWS, 1) == "250.00 NS" && figure(bigger.race, Race::ROWS, 2) == "100 PCT", "the rows results are right");
+  check(figure(bigger.race, Race::COLUMNS, 0) == "1 M" && figure(bigger.race, Race::COLUMNS, 1) == "500.00 NS" && figure(bigger.race, Race::COLUMNS, 2) == "60 PCT", "the columns results are right");
 
   // The runners must be exactly as far along as the reading is.
   FakeClock::set(MS, 5 * MS);
@@ -96,8 +96,9 @@ int main() {
   check(redraws(idle, Race::RACE_FRAMES + 1) == Race::RACE_FRAMES + 1 && idle.race.stage() == Race::DONE, "it draws every frame of the race");
   bool timer = true;  // the window stops calling tick() as soon as moving() is false, so it has to stay true until the end
   int cheers = 0;
-  for (int i = 0; i < 300; i++) { timer = timer && idle.moving(); cheers += idle.tick(); }
-  check(timer && cheers == 300 && !idle.scene.cheering && !idle.moving(), "the crew cheers for ten seconds, then settles");
+  for (int i = 0; i < 10 * Race::FPS; i++) { timer = timer && idle.moving(); cheers += idle.tick(); }
+  check(timer && cheers == 10 * Race::FPS && !idle.scene.cheering && !idle.moving(), "the crew cheers for ten seconds, then settles");
+  check(Race::FPS == 15 && idle.scene.frame == 2 * (Race::RACE_FRAMES + 10 * Race::FPS), "at 15 frames a second, the picture moves as fast as it did at 30");
   check(redraws(idle, 1000) == 0, "and then it draws nothing again");
   idle.press();
   check(idle.moving() && idle.tick(), "another race wakes it up");
@@ -107,6 +108,25 @@ int main() {
   check(redraws(idle, 1) == 1 && !idle.moving() && redraws(idle, 100) == 0, "STOP is drawn once, so no old picture is left up");
   while (calm.moving()) calm.tick();
   check(redraws(calm, 1000) == 0 && !calm.scene.cheering, "with Reduce motion, it rests as soon as the race ends");
+
+  App huge(FakeClock::now, 2000000000);  // no computer has room for this many numbers
+  Canvas before, after;
+  huge.draw(before);
+  huge.press();
+  check(redraws(huge, 1) == 1 && !huge.moving() && redraws(huge, 100) == 0, "if there isn't enough memory, it draws once and rests");
+  huge.draw(after);
+  bool told = true;  // the words must really be on the panel, in the gold that results get
+  for (auto& words : {"NOT ENOUGH MEMORY. CLOSE", "SOME APPS AND TRY AGAIN."}) {
+    Canvas alone;
+    int y = words[0] == 'N' ? 156 : 166;
+    alone.text(8, y, words, 1);
+    for (int j = y; j < y + 7; j++) for (int i = 8; i < 160; i++) told = told && (alone.pixels[j * Canvas::W + i] == 1) == (after.pixels[j * Canvas::W + i] == 0xe8b04a);
+    for (const char* c = words; *c; c++) { Canvas one; one.text(0, 0, std::string(1, *c), 1); told = told && (*c == ' ' || one.pixels != Canvas().pixels); }  // the font has every letter
+    told = told && 8 + Canvas::text_width(words) < 162;
+  }
+  check(told && before.pixels != after.pixels, "and it says so, and what to do");
+  huge.press();
+  check(huge.race.stage() == Race::NO_MEMORY && headline(huge.race).empty(), "trying again is safe");
 
   App patient(FakeClock::now, 20);
   patient.scene.frame = Scene::FRAMES - 5;

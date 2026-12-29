@@ -19,7 +19,7 @@ In the code, the only difference between the runners is how far they step each t
 
 ## Build it
 
-You need Apple's command line tools (`xcode-select --install`). Nothing else to download. Tested on an M2 Mac with macOS 27.3.
+You need Apple's command line tools (`xcode-select --install`). Nothing else to download. Tested on an M2 Mac with macOS 27.3.1.
 
     cd app
     ./build.sh && open Furrows.app
@@ -38,7 +38,7 @@ Press **Space** or click the button to start, stop or race again. The countdown 
 
 Your numbers will differ from ours, and a little from race to race. If your Mac is set to **Reduce motion** when you open Furrows, the runners move one whole row or column at a time.
 
-When nothing is moving, Furrows stops drawing to save power. The crew settles down about ten seconds after a race.
+Furrows draws 15 pictures a second, like an old video game. When nothing is moving, it stops drawing to save power. The crew settles down about ten seconds after a race.
 
 ## How it's laid out
 

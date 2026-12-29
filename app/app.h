@@ -20,7 +20,7 @@ class App {
   Scene scene;
 
  private:
-  static const int CHEER_FRAMES = 300;  // ten seconds
+  static const int CHEER_FRAMES = 10 * Race::FPS;  // ten seconds
   int cheer_left = 0;
   Race::Stage drawn = Race::WAITING;    // the stage the picture last showed
 };
